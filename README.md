@@ -40,7 +40,7 @@ Symas LMDB provides transactions, multi-process MVCC abilities (single writer, m
 * max database mapsize has to be manually maintained, but on 64-bit platforms it is cheap to overestimate
 * transactions should only be used from the thread that created them
 * the database file should be opened only once within a process
-* [see also](http://symas.com/mdb/doc/)
+* [see also](http://www.lmdb.tech/doc/)
 
 The graph library on top supports:
 
