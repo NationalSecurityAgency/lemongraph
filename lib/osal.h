@@ -15,11 +15,11 @@
 
 // macOS
 #ifdef F_FULLFSYNC
-#warning fdatasync(fd) => fcntl(fd, F_FULLSYNC)
+//#warning fdatasync(fd) => fcntl(fd, F_FULLSYNC)
 #define FDATASYNC(fd) fcntl((fd), F_FULLFSYNC)
 #else
 // fallback to fsync
-#warning fdatasync(fd) => fsync(fd)
+//#warning fdatasync(fd) => fsync(fd)
 #define FDATASYNC(fd) fsync((fd))
 #endif
 

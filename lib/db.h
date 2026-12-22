@@ -97,8 +97,8 @@ struct db_t{
 	pthread_cond_t cond;
 	size_t padsize;
 	int fd, txns;
-	int updated : 1;
-	int release : 1;
+	unsigned int updated : 1;
+	unsigned int release : 1;
 };
 
 // base txn object
@@ -107,10 +107,10 @@ struct txn_t {
 	db_t db;
 	txn_t parent;
 	void *txn;
-	int ro : 1;
-	int rw : 1;
-	int updated : 1;
-	int release : 1;
+	unsigned int ro : 1;
+	unsigned int rw : 1;
+	unsigned int updated : 1;
+	unsigned int release : 1;
 };
 
 // base cursor object
@@ -119,7 +119,7 @@ struct cursor_t {
 	cursor_t prev;
 	void *cursor;
 	txn_t txn;
-	int release : 1;
+	unsigned int release : 1;
 };
 
 // base iterator object
@@ -130,7 +130,7 @@ struct iter_t {
 	unsigned int pfxlen;
 	db_cursor_op op;
 	int r;
-	int release : 1;
+	unsigned int release : 1;
 };
 
 char *db_strerror(int err);

@@ -153,7 +153,7 @@ static inline void _afs_tick_thread(shared_t s){
 static inline void _afs_sync_thread(shared_t s){
 	msg_t c, trash = NULL;
 	const msg_t end = s->end;
-	const int fdc = 1;
+	enum { fdc = 1 };
 	unsigned char *bin_uuids[fdc];
 	int i, fd, dirlen;
 	char path[PATH_MAX];
