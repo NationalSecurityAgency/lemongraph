@@ -25,7 +25,7 @@ static INLINE int _encbytes(uint64_t n){
 
 static INLINE uint8_t _encode(uint64_t x, uint8_t *buffer){
 	uint8_t bytes = _encbytes(x);
-	*(buffer++) = (0xff00 >> bytes) | (x >> (8 * bytes));
+	*(buffer++) = (0xff00 >> bytes) | (bytes < 8 ? x >> (8 * bytes) : 0); // 8 bytes: the first byte is all prefix (x >> 64 is undefined)
 	switch(bytes++){
 		case 8: *(buffer++) = (x >> 56); // fall through
 		case 7: *(buffer++) = (x >> 48); // fall through

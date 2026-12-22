@@ -1612,6 +1612,7 @@ kv_iter_t kv_iter_pfx(kv_t kv, uint8_t *pfx, unsigned int len){
 			r = txn_iter_init((iter_t)iter, (txn_t)kv->txn, DB_KV, kv->kbuf, kv->klen);
 		}
 		if(DB_SUCCESS == r){
+			((iter_t)iter)->release = 1;
 			iter->kv = kv;
 			kv->refs++;
 		}else{
@@ -1766,6 +1767,7 @@ graph_iter_t graph_iter_new(graph_txn_t txn, int dbi, void *pfx, size_t pfxlen, 
 	if(gi){
 		int r = txn_iter_init((iter_t)gi, (txn_t)txn, dbi, pfx, pfxlen);
 		if(DB_SUCCESS == r){
+			((iter_t)gi)->release = 1;
 			gi->beforeID = _cleanse_beforeID(txn, beforeID);
 			gi->txn = txn;
 			gi->next = NULL;
@@ -2039,6 +2041,7 @@ graph_txn_t graph_txn_begin(graph_t g, graph_txn_t parent, unsigned int flags){
 	if(txn){
 		r = db_txn_init((txn_t)txn, (db_t)g, (txn_t)parent, flags);
 		if(DB_SUCCESS == r){
+			txn->txn.release = 1;
 			if(parent){
 				// for child write txns, take snapshot of parent data
 				memcpy(sizeof(txn->txn) + (unsigned char *)txn,
@@ -2101,7 +2104,10 @@ int graph_txn_commit(graph_txn_t txn){
 		graph_txn_abort(txn);
 		r = DB_SUCCESS;
 	}else if((parent = TXN_PARENT(txn))){
-		// nested write txn
+		// nested write txn - suppress txn_end()'s free so we can
+		// harvest child state afterwards, then release it ourselves
+		const unsigned int release = txn->txn.release;
+		txn->txn.release = 0;
 		r = txn_commit((txn_t)txn);
 		if(DB_SUCCESS == r){
 			memcpy(sizeof(txn->txn) + (unsigned char *)parent,
@@ -2110,6 +2116,8 @@ int graph_txn_commit(graph_txn_t txn){
 			memcpy(&parent->prev_id, &txn->prev_id, sizeof(*txn) - (intptr_t)&((graph_txn_t)NULL)->prev_id);
 		}
 		memset(txn, 0, sizeof(*txn));
+		if(release)
+			free(txn);
 	}else if(_fetch_info(txn) && txn->next_logID > txn->begin_nextID){
 		// write txn w/ valid txnlog table
 		logID_t nextID = txn->begin_nextID;
@@ -2138,8 +2146,6 @@ int graph_txn_commit(graph_txn_t txn){
 		// write txn w/ invalid txnlog table
 		r = txn_commit((txn_t)txn);
 	}
-
-	free(txn);
 
 	return r;
 }
@@ -2301,6 +2307,7 @@ static INLINE void _nodes_edges_delta(graph_txn_t txn, txn_info_t info, logID_t 
 					free(e);
 					edges--;
 				}
+				graph_iter_close(it);
 				nodes--;
 			}else if(GRAPH_EDGE == rectype){
 				edges--;
@@ -2342,6 +2349,7 @@ size_t graph_nodes_count(graph_txn_t txn, logID_t beforeID){
 		free(e);
 		count++;
 	}
+	graph_iter_close(iter);
 
 done:
 	return count;
@@ -2371,6 +2379,7 @@ size_t graph_edges_count(graph_txn_t txn, logID_t beforeID){
 		free(e);
 		count++;
 	}
+	graph_iter_close(iter);
 
 done:
 	return count;
