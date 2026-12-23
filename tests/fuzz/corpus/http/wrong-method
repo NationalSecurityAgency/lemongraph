@@ -1,0 +1,2 @@
+DELETE /body HTTP/1.1
+

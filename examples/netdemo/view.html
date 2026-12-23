@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>lg network demo</title>
+<link rel="stylesheet" href="../ui/style.css">
+<link rel="stylesheet" href="common/demo.css">
+<script src="../ui/theme-init.js"></script>
+</head>
+<body>
+<script type="module">
+import { startDemo, table, span, mono, group, count, when, query } from "./common/demo.js";
+
+// Every panel is one LGQL query over the job, grouped here for reading. The queries are shown, so the page doubles as a
+// set of examples; paste one into the inspector's query box to see the same chains as a graph.
+const PANELS = [
+  { title: "What is in the graph", query: "n()", note: "Nodes by type. Seeds are three names; everything else came from the adapters.",
+    render: (chains) => table(["type", "nodes"], Object.entries(count(chains.map((c) => c[0].type))).sort().map(([t, n]) => [t, n])) },
+  { title: "Shared infrastructure", query: "n(type='domain')->e(type=['resolves_to','cname','ns','mx'])->n()",
+    note: "Addresses, name servers and mail exchangers that several names point at: where separate leads converge.",
+    render: (chains) => table(["via", "target", "names"], Object.values(group(chains, (c) => c[1].type + " " + c[2].value, (c) => c[0].value))
+      .filter((g) => g.items.length > 1).map((g) => [g.first[1].type, mono(g.first[2].value), g.items.join(", ")])) },
+  { title: "Devices", query: "n(type='mac')->e(type=['leased','hostname'])->n()",
+    note: "The gateway's DHCP lease table: a device keeps its MAC while its address changes, so its addresses converge on one node.",
+    render: (chains) => table(["MAC", "host", "vendor class", "addresses"], Object.values(group(chains, (c) => c[0].value, (c) => c))
+      .map((g) => [mono(g.first[0].value), g.items.filter((c) => c[1].type === "hostname").map((c) => c[2].value).join(", "),
+        g.first[0].vendor_class || "", g.items.filter((c) => c[1].type === "leased").map((c) => c[2].value).join(", ")])) },
+  { title: "Address conflicts", query: "n(type='ip')->e(type='arp')->n(type='mac')",
+    note: "Addresses that ARP saw answered by more than one MAC. A MAC with no DHCP lease answering for the gateway is the classic sign of ARP spoofing.",
+    render: (chains, ctx) => table(["address", "MAC", "seen", "by"], Object.values(group(chains, (c) => c[0].value, (c) => c))
+      .filter((g) => g.items.length > 1).flatMap((g) => g.items.map((c) => [mono(c[0].value),
+        span(c[2].value + (ctx.leased.has(c[2].value) ? "" : " (no lease)"), ctx.leased.has(c[2].value) ? "mono" : "mono warn"),
+        when(c[1].first_seen) + " to " + when(c[1].last_seen), (c[1].sensors || []).join(", ")]))) },
+  { title: "Where the blocks are", query: "n(type='netblock')->e(type='announced_by')->n(type='asn')",
+    note: "Two sources say where a block is: the registry (netblock) and a geolocation database (geoip). Each writes its own key of the block's country object, so lg keeps both, and a disagreement shows.",
+    render: (chains, ctx) => table(["block", "owner", "registered in", "located in"], chains.map((c) => {
+      const co = c[0].country || {}, reg = ctx.countries[co.registry] || "?", geo = ctx.countries[co.geoip] || "?";
+      return [mono(c[0].value), c[2].name || c[2].value, reg, reg === geo ? geo : span(geo, "warn")];
+    })) },
+  { title: "Services and software", query: "n(type='ip')->e(type='listens')->n(type='service')->e(type='runs')->n(type='software')",
+    note: "What the scanner found. It only scans what an operator injects: here, the addresses the first organization's AS announces.",
+    render: (chains) => table(["service", "software"], chains.map((c) => [mono(c[2].value), c[4].value])) },
+  { title: "Certificates", query: "n(type='cert')->e(type='san')->n(type='domain')",
+    note: "Names a certificate lists. Some appear nowhere in DNS until a certificate names them; the resolver takes them from there.",
+    render: (chains) => table(["certificate", "names"], Object.values(group(chains, (c) => c[0].value, (c) => c[2].value))
+      .map((g) => [g.first[0].subject + " (" + g.first[0].issuer + ")", g.items.join(", ")])) },
+];
+
+startDemo({
+  title: "lg network demo",
+  panels: PANELS,
+  created: "the job and its seed names",
+  context: async (job, stop) => ({
+    leased: new Set((await query(job, "n(type='mac')->e(type='leased')->n()", stop)).map((c) => c[0].value)),
+    countries: Object.fromEntries((await query(job, "n(type='country')", stop)).map((c) => [c[0].value, c[0].name])),
+  }),
+  tasksNote: "From the audit trail, up to the slider's position. A transient SERVFAIL goes back as retry and succeeds; a name server that never answers ends in error; the scanner's long task renews its lease (touch) and is never handed out twice.",
+});
+</script>
+</body>
+</html>

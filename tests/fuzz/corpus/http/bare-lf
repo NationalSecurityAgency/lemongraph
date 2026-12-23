@@ -1,0 +1,3 @@
+GET /e/a/b HTTP/1.1
+Host: h
+

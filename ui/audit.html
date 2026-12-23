@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>lg audit</title>
+<link rel="icon" type="image/png" href="../favicon.ico">
+<link rel="stylesheet" href="../ui/style.css">
+<script src="../ui/theme-init.js"></script>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="../" title="lgd start page" draggable="false"><img src="../favicon.ico" alt="" width="24" height="24" draggable="false"><span>lg</span></a>
+  <span class="page-title">Audit</span>
+  <a id="inspect-link" class="navlink" href="../inspect/" title="Inspect one job's graph">Inspect</a>
+  <a id="admin-link" class="navlink" href="../admin/" title="Instance activity, like top">Admin</a>
+  <button type="button" id="zone" class="theme" title="Show times in your local time zone or in UTC">Time: local</button>
+  <button type="button" id="theme" class="theme" title="Color scheme: follow system, light, dark">Theme: auto</button>
+</header>
+
+<main id="audit" class="admin" aria-label="Audit trail">
+  <form id="a-form" class="auditform" autocomplete="off">
+    <div class="admin-bar">
+      <div class="field">
+        <label for="a-job">Job</label>
+        <input id="a-job" list="a-jobs" class="mono wide" spellcheck="false" placeholder="job ID">
+        <datalist id="a-jobs"></datalist>
+      </div>
+      <a id="a-inspect" href="../inspect/" title="Inspect this job's graph">Inspect graph</a>
+    </div>
+    <div class="admin-bar">
+      <div class="field"><label for="a-adapter">Adapter</label><input id="a-adapter" spellcheck="false" placeholder="any (names, spaces or commas)"></div>
+      <div class="field"><label for="a-task">Task</label><input id="a-task" class="mono" spellcheck="false" placeholder="any (task IDs)"></div>
+      <fieldset class="field states"><legend>State after</legend>
+        <label><input type="checkbox" id="a-state-active" checked>active</label>
+        <label><input type="checkbox" id="a-state-retry" checked>retry</label>
+        <label><input type="checkbox" id="a-state-idle" checked>idle</label>
+        <label><input type="checkbox" id="a-state-void" checked>void</label>
+        <label><input type="checkbox" id="a-state-done" checked>done</label>
+        <label><input type="checkbox" id="a-state-error" checked>error</label>
+      </fieldset>
+    </div>
+    <div class="admin-bar">
+      <div class="field"><label for="a-since">From<span class="zonetag"></span></label><input id="a-since" type="datetime-local" step="1"></div>
+      <div class="field"><label for="a-until">Until<span class="zonetag"></span></label><input id="a-until" type="datetime-local" step="1"></div>
+      <div class="field"><label for="a-txn" title="The result that logged this transaction ID ($updateID)">Wrote txn</label><input id="a-txn" inputmode="numeric" class="narrow"></div>
+      <div class="field"><label for="a-record" title="The result that wrote this node, edge or property ($ID)">Wrote record</label><input id="a-record" inputmode="numeric" class="narrow"></div>
+    </div>
+    <div class="admin-bar">
+      <button type="submit" id="a-show">Show</button>
+      <button type="button" id="a-clear">Clear filters</button>
+      <button type="button" id="a-refresh">Read again</button>
+      <span id="a-status" class="status" role="status" aria-live="polite"></span>
+    </div>
+  </form>
+  <p class="hint">One row for every result a task was given, oldest first, kept after the task is deleted. The adapter is the name in the claim; it is not authenticated further. <em>Changes</em> lists what a result added, set and deleted.</p>
+  <p id="a-empty" class="hint" hidden>No results match.</p>
+  <div class="tablewrap"><table id="a-table" class="data audit"></table></div>
+  <p><button type="button" id="a-more" hidden>Load more</button></p>
+
+  <section id="c-section" aria-labelledby="c-title">
+    <h2 id="c-title">Settings changes</h2>
+    <p class="hint">One row for every transaction that changed the job's roles, enabled, priority, pause, config or adapters, oldest first, with the actor and reason the write gave. The actor is recorded, not authenticated. <em>Details</em> shows the old and new values.</p>
+    <p><span id="c-status" class="status" role="status" aria-live="polite"></span></p>
+    <p id="c-empty" class="hint" hidden>No settings changes.</p>
+    <div class="tablewrap"><table id="c-table" class="data audit"></table></div>
+    <p><button type="button" id="c-more" hidden>Load more</button></p>
+  </section>
+</main>
+<noscript><p class="noscript">This page needs JavaScript.</p></noscript>
+<script type="module" src="../ui/audit-app.js"></script>
+</body>
+</html>

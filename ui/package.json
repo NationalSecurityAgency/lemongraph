@@ -1,0 +1,1 @@
+{ "private": true, "type": "module", "description": "Lets node:test import these browser modules (tests/ui); not served and not used by the build." }

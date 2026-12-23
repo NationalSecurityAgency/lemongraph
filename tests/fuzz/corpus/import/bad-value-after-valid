@@ -1,0 +1,1 @@
+[{"format":"lg-export","version":1,"job":"x","keys":{},"nodes":2,"edges":0},{"t":"n","i":0,"key":{"type":"t","value":"a"},"props":{"k":1}},{"t":"n","i":1,"key":{"type":"t","value":"b"},"props":{"bad":[{"nested":1}]}},{"t":"end","nodes":2,"edges":0}]

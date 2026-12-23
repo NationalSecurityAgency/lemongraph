@@ -1,0 +1,6 @@
+OPTIONS /e/a/b HTTP/1.1
+Host: h
+Origin: https://ok.example
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: content-type
+

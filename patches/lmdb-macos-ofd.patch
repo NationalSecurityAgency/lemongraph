@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: OLDAP-2.8
+# This macOS LMDB OFD-lock patch is licensed under the OpenLDAP Public License,
+# Version 2.8 (third_party/lmdb/LICENSE), for direct upstream incorporation.
+--- a/mdb.c
++++ b/mdb.c
+@@ -32,6 +32,11 @@
+  * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+  */
++/* Select the OFD backend from the compiler target, not the build system. */
++#if defined(__APPLE__) && !defined(MDB_USE_OFD_LOCKS)
++# define MDB_USE_OFD_LOCKS 1
++#endif
++
+ #ifndef _GNU_SOURCE
+ #define _GNU_SOURCE 1
+ #endif
+@@ -190,10 +195,10 @@
+ #  define MDB_FDATASYNC		fsync
+ # endif
+ #elif defined(__APPLE__) || defined (BSD) || defined(__FreeBSD_kernel__)
+-# if defined(__APPLE__) && !defined(MDB_USE_ROBUST)
++# if defined(__APPLE__) && !defined(MDB_USE_ROBUST) && !defined(MDB_USE_OFD_LOCKS)
+ # define MDB_USE_POSIX_SEM	1
+ # endif
+-# if !(defined(MDB_USE_POSIX_MUTEX) || defined(MDB_USE_POSIX_SEM))
++# if !(defined(MDB_USE_POSIX_MUTEX) || defined(MDB_USE_POSIX_SEM) || defined(MDB_USE_OFD_LOCKS))
+ # define MDB_USE_SYSV_SEM	1
+ # endif
+ # if defined(__APPLE__)
+@@ -219,6 +224,8 @@
+ #ifdef MDB_USE_POSIX_SEM
+ # define MDB_USE_HASH		1
+ #include <semaphore.h>
++#elif defined(MDB_USE_OFD_LOCKS)
++/* The OFD backend needs no named kernel objects. */
+ #elif defined(MDB_USE_SYSV_SEM)
+ #include <sys/ipc.h>
+ #include <sys/sem.h>
+@@ -235,7 +242,7 @@
+ #endif /* !_WIN32 */
+ 
+ #if defined(_WIN32) + defined(MDB_USE_POSIX_SEM) + defined(MDB_USE_SYSV_SEM) \
+-	+ defined(MDB_USE_POSIX_MUTEX) != 1
++	+ defined(MDB_USE_POSIX_MUTEX) + defined(MDB_USE_OFD_LOCKS) != 1
+ # error "Ambiguous shared-lock implementation"
+ #endif
+ 
+@@ -343,7 +350,7 @@
+ #define	MDB_NO_ROOT		(MDB_LAST_ERRCODE + 10)
+ #ifdef _WIN32
+ #define MDB_OWNERDEAD	((int) WAIT_ABANDONED)
+-#elif defined MDB_USE_SYSV_SEM
++#elif defined(MDB_USE_SYSV_SEM) || defined(MDB_USE_OFD_LOCKS)
+ #define MDB_OWNERDEAD	(MDB_LAST_ERRCODE + 11)
+ #elif defined(MDB_USE_POSIX_MUTEX) && defined(EOWNERDEAD)
+ #define MDB_OWNERDEAD	EOWNERDEAD	/**< #LOCK_MUTEX0() result if dead owner */
+@@ -369,6 +376,10 @@
+ #  define MDB_USE_ROBUST	1
+ # endif
+ #endif /* !MDB_USE_ROBUST */
++
++#if defined(MDB_USE_OFD_LOCKS) && (!defined(__APPLE__) || !MDB_USE_ROBUST)
++# error "OFD locks require macOS and LMDB owner-death repair"
++#endif
+ 
+ #if defined(MDB_USE_POSIX_MUTEX) && (MDB_USE_ROBUST)
+ /* glibc < 2.12 only provided _np API */
+@@ -449,6 +460,19 @@
+    return rc;
+ }
+ 
++#elif defined MDB_USE_OFD_LOCKS
++
++/* Apple exposes F_OFD_SETLK, F_OFD_SETLKW and F_OFD_GETLK in public headers
++ * by macOS 14. Older XNU headers guarded them with PRIVATE. Use the SDK's
++ * named commands, not private numeric values; mdb_ofd_init probes runtime
++ * support with F_OFD_GETLK. */
++/* The lockfile holds the owner-death markers; the byte locks are released
++ * by the kernel on process exit, even if the process held a write txn. */
++#include "lmdb_ofd.h"
++#define LOCK_MUTEX0(mutex) mdb_ofd_wait(mutex)
++#define UNLOCK_MUTEX(mutex) mdb_ofd_post(mutex)
++#define mdb_mutex_consistent(mutex) 0
++
+ #elif defined MDB_USE_SYSV_SEM
+ 
+ typedef struct mdb_mutex {
+@@ -532,7 +556,7 @@
+ #define	Yu	MDB_PRIy(u)	/**< printf format for #mdb_size_t */
+ #define	Yd	MDB_PRIy(d)	/**< printf format for 'signed #mdb_size_t' */
+ 
+-#ifdef MDB_USE_SYSV_SEM
++#if defined(MDB_USE_SYSV_SEM) || defined(MDB_USE_OFD_LOCKS)
+ #define MNAME_LEN	(sizeof(int))
+ #else
+ #define MNAME_LEN	(sizeof(pthread_mutex_t))
+@@ -923,8 +947,8 @@
+ #if defined(_WIN32) || defined(MDB_USE_POSIX_SEM)
+ 		/** Binary form of names of the reader/writer locks */
+ 	mdb_hash_t			mtb_mutexid;
+-#elif defined(MDB_USE_SYSV_SEM)
+-	int 	mtb_semid;
++#elif defined(MDB_USE_SYSV_SEM) || defined(MDB_USE_OFD_LOCKS)
++	int 	mtb_semid; /* unused by OFD; retain the shared-memory layout */
+ 	int		mtb_rlocked;
+ #else
+ 		/** Mutex protecting access to this table.
+@@ -944,7 +968,7 @@
+ #define mti_txnid	mt1.mtb.mtb_txnid
+ #define mti_numreaders	mt1.mtb.mtb_numreaders
+ #define mti_mutexid	mt1.mtb.mtb_mutexid
+-#ifdef MDB_USE_SYSV_SEM
++#if defined(MDB_USE_SYSV_SEM) || defined(MDB_USE_OFD_LOCKS)
+ #define	mti_semid	mt1.mtb.mtb_semid
+ #define	mti_rlocked	mt1.mtb.mtb_rlocked
+ #endif
+@@ -952,7 +976,7 @@
+ 	} mt1;
+ #if !(defined(_WIN32) || defined(MDB_USE_POSIX_SEM))
+ 	union {
+-#ifdef MDB_USE_SYSV_SEM
++#if defined(MDB_USE_SYSV_SEM) || defined(MDB_USE_OFD_LOCKS)
+ 		int mt2_wlocked;
+ #define mti_wlocked	mt2.mt2_wlocked
+ #else
+@@ -978,6 +1002,8 @@
+ # define MDB_LOCK_TYPE	(0 + ALIGNOF2(mdb_hash_t)/8 % 2)
+ #elif defined MDB_USE_POSIX_SEM
+ # define MDB_LOCK_TYPE	(4 + ALIGNOF2(mdb_hash_t)/8 % 2)
++#elif defined MDB_USE_OFD_LOCKS
++# define MDB_LOCK_TYPE	(6) /* distinct from POSIX semaphores (4/5) and SysV (8) */
+ #elif defined MDB_USE_SYSV_SEM
+ # define MDB_LOCK_TYPE	(8)
+ #elif defined MDB_USE_POSIX_MUTEX
+@@ -6107,6 +6133,9 @@
+ 		env->me_txns->mti_semid = semid;
+ 		env->me_txns->mti_rlocked = 0;
+ 		env->me_txns->mti_wlocked = 0;
++#elif defined(MDB_USE_OFD_LOCKS)
++		env->me_txns->mti_rlocked = 0;
++		env->me_txns->mti_wlocked = 0;
+ #else	/* MDB_USE_POSIX_MUTEX: */
+ 		pthread_mutexattr_t mattr;
+ 
+@@ -6173,6 +6202,12 @@
+ 			goto fail_errno;
+ #endif
+ 	}
++#ifdef MDB_USE_OFD_LOCKS
++	if ((rc = mdb_ofd_init(env->me_rmutex, env->me_lfd, MDB_OFD_RBYTE,
++	                       &env->me_txns->mti_rlocked)) ||
++	    (rc = mdb_ofd_init(env->me_wmutex, env->me_lfd, MDB_OFD_WBYTE,
++	                       &env->me_txns->mti_wlocked))) goto fail;
++#endif
+ #ifdef MDB_USE_SYSV_SEM
+ 	env->me_rmutex->semid = semid;
+ 	env->me_wmutex->semid = semid;
+@@ -6562,6 +6597,9 @@
+ 				sem_unlink(MUTEXNAME(env, 'w'));
+ 			}
+ 		}
++#elif defined(MDB_USE_OFD_LOCKS)
++		mdb_ofd_destroy(env->me_rmutex);
++		mdb_ofd_destroy(env->me_wmutex);
+ #elif defined(MDB_USE_SYSV_SEM)
+ 		if (env->me_rmutex->semid != -1) {
+ 			/* If we have the filelock:  If we are the

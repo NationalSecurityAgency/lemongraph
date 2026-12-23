@@ -1,0 +1,9 @@
+{
+  "name": "lg-ui-browser-test",
+  "private": true,
+  "description": "What the browser smoke test (tests/ui/browser.mjs) needs; installed by `make browser-deps`, never by the build",
+  "dependencies": {
+    "axe-core": "4.14.1",
+    "playwright-core": "1.65.1"
+  }
+}

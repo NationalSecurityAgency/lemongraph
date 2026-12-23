@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# Derived from xxHash 0.8.5, Copyright (C) 2012-2023 Yann Collet.
+# For GCC AArch64, use the same unaligned-safe NEON load as the Clang path.
+# Apply to a build-only copy; the generated header retains xxHash's full
+# BSD 2-Clause copyright notice, license terms and disclaimer.
+--- a/xxhash.h
++++ b/xxhash.h
+@@ -3244,9 +3244,9 @@
+ 
+ #if defined(__aarch64__) && defined(__GNUC__) && !defined(__clang__)
+ XXH_FORCE_INLINE uint64x2_t XXH_vld1q_u64(void const* ptr)
+ {
+-    return *(xxh_aliasing_uint64x2_t const *)ptr;
++    return vreinterpretq_u64_u8(vld1q_u8((uint8_t const*)ptr));
+ }
+ #else
+ XXH_FORCE_INLINE uint64x2_t XXH_vld1q_u64(void const* ptr)
+ {

@@ -1,0 +1,2 @@
+# Upstream patches reproduce the vendor's own whitespace in context lines.
+patches/*.patch whitespace=-blank-at-eol,-space-before-tab

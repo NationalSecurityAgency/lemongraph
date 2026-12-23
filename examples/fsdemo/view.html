@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>lg file triage demo</title>
+<link rel="stylesheet" href="../ui/style.css">
+<link rel="stylesheet" href="common/demo.css">
+<script src="../ui/theme-init.js"></script>
+<style>
+  /* the tree browser: an ARIA tree, every row a 24 px target */
+  .ftree, .ftree ul { list-style: none; margin: 0; padding: 0; }
+  .ftree ul { padding-left: 1.2rem; }
+  .ftree [role="treeitem"] > .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; min-height: 24px; padding: 2px 4px; border-radius: 3px; cursor: default; }
+  .ftree [role="treeitem"]:focus { outline: none; }
+  .ftree [role="treeitem"]:focus > .row { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .ftree .tw { display: inline-block; width: 1em; flex: none; color: var(--muted); }
+  .ftree .what { color: var(--muted); }
+</style>
+</head>
+<body>
+<script type="module">
+import { startDemo, table, span, mono, group, count, query, api, h } from "./common/demo.js";
+
+let cfg = null;
+const short = (sha) => sha.slice(0, 12);
+// an entry's value is "<container>:<path>", the container being "in:<collection>", a blob's sha256 or "<sha256>:p<N>"
+const split = (v) => { const i = v.indexOf(":/", 3); return [v.slice(0, i), v.slice(i + 1)]; };
+const where = (v) => { const [c, p] = split(v); return c.startsWith("in:") ? p : short(c) + " › " + p; };
+
+// ---- the tree browser: the collection's tree; a file opens into its blob, a blob into what came out of it
+
+const Q = {
+  submission: (v) => `n(type='submission',value='${v}')->e(type='root')->n()->e(type='child')->n()`,
+  entry: (v) => `n(type='entry',value='${v}')->e(type=['child','content'])->n()`,
+  blob: (v) => `n(type='blob',value='${v}')->e(type=['root','partition','derived','matches'])->n()`,
+  volume: (v) => `n(type='volume',value='${v}')->e(type='root')->n()->e(type='child')->n()`,
+  root: (v) => `n(type='entry',value='${v}')->e(type='child')->n()`,
+};
+const esc = (v) => v.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+
+function label(n, via) {
+  const bits = [];
+  if (n.type === "entry") {
+    bits.push(h("span", null, (n.path === "/" ? "/" : n.path.split("/").pop()) + (n.kind === "dir" ? "/" : "")));
+    if (n.kind === "symlink" || n.kind === "hardlink") bits.push(span(`${n.kind} → ${n.target}`, "what"));
+    else if (n.kind !== "file" && n.kind !== "dir") bits.push(span(n.kind, "what"));
+    else if (n.kind === "file" && n.size !== undefined) bits.push(span(n.size + " bytes", "what"));
+    if (n.deleted) bits.push(span("deleted", "warn"));
+    if (n.gone) bits.push(span("gone since " + n.gone.replace("T", " ").slice(0, 19), "warn"));
+    if (n.issues) bits.push(span(n.issues.join(", "), "warn"));
+  } else if (n.type === "blob") {
+    bits.push(h("span", null, (via ? via + ": " : "") + (n.magic || "?") + " "), mono(short(n.value)));
+    bits.push(span([n.size + " bytes", n.entropy !== undefined ? "entropy " + n.entropy : null].filter(Boolean).join(", "), "what"));
+    if (n.known) bits.push(span("known " + n.known, n.known === "bad" ? "warn" : "what"));
+  } else if (n.type === "volume") {
+    bits.push(h("span", null, `partition ${n.value.split(":p").pop()}: ${n.description || ""} ${n.fs || "(no file system read)"}`));
+  } else if (n.type === "rule") {
+    bits.push(span("rule " + n.value + ": " + (n.description || ""), "warn"));
+  } else bits.push(h("span", null, n.value));
+  return bits;
+}
+
+function kids(n) {
+  if (n.type === "submission") return Q.submission(esc(n.value));
+  if (n.type === "entry" && (n.kind === "dir" || n.kind === "file")) return n.path === "/" ? Q.root(esc(n.value)) : Q.entry(esc(n.value));
+  if (n.type === "blob") return Q.blob(n.value);
+  if (n.type === "volume") return Q.volume(esc(n.value));
+  return null;
+}
+
+// what a node opens into, sorted: directories, then files, then the rest; the root entry of an unpacked tree is
+// skipped (its children are shown under the blob directly)
+async function children(job, stop, n) {
+  const chains = await query(job, kids(n), stop);
+  let items = chains.map((c) => ({ node: c[c.length - 1], edge: c[c.length - 2] }));
+  if (n.type === "blob") {
+    const roots = items.filter((i) => i.edge.type === "root");
+    items = items.filter((i) => i.edge.type !== "root");
+    for (const r of roots) items.push(...(await query(job, Q.root(esc(r.node.value)), stop)).map((c) => ({ node: c[2], edge: c[1] })));
+  }
+  const rank = (i) => (i.node.kind === "dir" ? 0 : i.node.type === "entry" ? 1 : i.edge.type === "matches" ? 3 : 2);
+  return items.sort((a, b) => rank(a) - rank(b) || String(a.node.path || a.node.value).localeCompare(String(b.node.path || b.node.value)));
+}
+
+const tree = { open: new Set(), focus: null };
+
+function item(job, stop, n, via, level, path) {
+  const key = path + "\n" + n.type + ":" + n.value;
+  const again = n.type === "blob" && path.split("\n").includes("blob:" + n.value);
+  const can = !again && kids(n) !== null;
+  const li = h("li", { role: "treeitem", "aria-level": String(level), tabindex: "-1", "data-key": key });
+  const tw = h("span", { class: "tw", "aria-hidden": "true" }, can ? "▸" : "·");
+  const row = h("div", { class: "row" }, tw, ...label(n, via), again ? span("(the same blob as above)", "what") : null);
+  li.append(row);
+  if (!can) return li;
+  li.setAttribute("aria-expanded", "false");
+  const ul = h("ul", { role: "group" });
+  li.append(ul);
+  li.toggle = async (open) => {
+    if (open === (li.getAttribute("aria-expanded") === "true") || li.loading) return;
+    if (!open) { tree.open.delete(key); ul.replaceChildren(); li.setAttribute("aria-expanded", "false"); tw.textContent = "▸"; return; }
+    tree.open.add(key);
+    // expanded only once its children are there, so what follows it in the tree is never a stale row
+    li.loading = true; li.setAttribute("aria-busy", "true");
+    try {
+      const cs = await children(job, stop, n), out = [];
+      if (!cs.length) out.push(h("li", { role: "none" }, span("nothing came out of it", "none")));
+      for (const c of cs) {
+        // a file submitted again after a change has a content edge per version read; the current one has its mtime
+        const via = c.edge.type === "derived" ? c.edge.value + (c.edge.name ? " " + c.edge.name : "")
+          : c.edge.type === "content" ? (c.edge.mtime && n.mtime && c.edge.mtime !== n.mtime ? "earlier version" : "content") : null;
+        out.push(item(job, stop, c.node, via,
+          level + 1, key + "\n" + (n.type === "blob" ? "blob:" + n.value : "")));
+      }
+      ul.replaceChildren(...out);
+      li.setAttribute("aria-expanded", "true"); tw.textContent = "▾";
+      for (const sub of out) if (sub.toggle && tree.open.has(sub.dataset.key)) await sub.toggle(true);
+    } finally {
+      li.loading = false; li.removeAttribute("aria-busy");
+    }
+  };
+  row.addEventListener("click", () => { focus(li); li.toggle(li.getAttribute("aria-expanded") !== "true"); });
+  return li;
+}
+
+function focus(li) {
+  for (const x of li.closest("[role=tree]").querySelectorAll("[role=treeitem][tabindex='0']")) x.tabIndex = -1;
+  li.tabIndex = 0; li.focus(); tree.focus = li.dataset.key;
+}
+
+function keys(e) {
+  const li = e.target.closest("[role=treeitem]");
+  if (!li) return;
+  const all = [...e.currentTarget.querySelectorAll("[role=treeitem]")].filter((x) => x.offsetParent !== null);
+  const i = all.indexOf(li), open = li.getAttribute("aria-expanded");
+  const go = (x) => { if (x) { e.preventDefault(); focus(x); } };
+  if (e.key === "ArrowDown") go(all[i + 1]);
+  else if (e.key === "ArrowUp") go(all[i - 1]);
+  else if (e.key === "Home") go(all[0]);
+  else if (e.key === "End") go(all[all.length - 1]);
+  else if (e.key === "ArrowRight") { e.preventDefault(); if (open === "false") li.toggle(true); else if (open === "true") go(li.querySelector("[role=treeitem]")); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); if (open === "true") li.toggle(false); else go(li.parentElement.closest("[role=treeitem]")); }
+  else if ((e.key === "Enter" || e.key === " ") && open !== null) { e.preventDefault(); li.toggle(open !== "true"); }
+}
+
+async function browser(body, { job, stop }) {
+  const sub = (await query(job, "n(type='submission')", stop))[0];
+  if (!sub) { body.replaceChildren(span("nothing yet", "none")); return; }
+  const ul = h("ul", { class: "ftree", role: "tree", "aria-label": "Files of the collection and what came out of them" });
+  ul.addEventListener("keydown", keys);
+  const top = item(job, stop, sub[0], null, 1, "");
+  ul.append(top);
+  body.replaceChildren(h("p", null, "Arrow keys move and open, Enter or a click opens and closes. A file opens into its blob; a blob into what was unpacked or decoded from it, and the rules it matched."), ul);
+  if (!tree.open.size) tree.open.add(top.dataset.key);
+  if (tree.open.has(top.dataset.key)) await top.toggle(true);
+  const f = [...ul.querySelectorAll("[role=treeitem]")].find((x) => x.dataset.key === tree.focus) || top;
+  f.tabIndex = 0;
+}
+
+// ---- the panels
+
+const PANELS = [
+  { title: "What is in the graph", query: "n()", note: "Nodes by type. The collection's own tree came from submit; everything else from the adapters.",
+    render: (chains) => table(["type", "nodes"], Object.entries(count(chains.map((c) => c[0].type))).sort()) },
+  { title: "Files and what came out of them", wide: true, update: browser,
+    note: "The submitted tree, opened lazily with one LGQL query per step, as the job stood at the slider's position." },
+  { title: "Found in more than one place", query: "n(type='entry')->e(type='content')->n(type='blob')",
+    note: "One blob, several names: the same bytes converge on one node however deep they were found.",
+    render: (chains) => table(["blob", "found at"], Object.values(group(chains, (c) => c[2].value, (c) => where(c[0].value)))
+      .filter((g) => g.items.length > 1).map((g) => [mono(short(g.first[2].value)), g.items.join("; ")])) },
+  { title: "Extension and content disagree", query: "n(type='entry',kind='file')->e(type='content')->n(type='blob')",
+    note: "The name says one thing, the bytes (magic) another.",
+    render: (chains, ctx) => table(["name", "extension", "content"], chains.filter((c) => ctx.expect[c[0].ext] && c[2].magic && !ctx.expect[c[0].ext].includes(c[2].magic))
+      .map((c) => [where(c[0].value), "." + c[0].ext, span(c[2].magic, "warn")])) },
+  { title: "Odd names and links", query: "n(type='entry')",
+    note: "Members that climbed out of their tree, were absolute, came twice, differed only in case, or linked outside. They are recorded, never followed or written anywhere.",
+    render: (chains) => table(["entry", "issues"], chains.filter((c) => c[0].issues).map((c) => [where(c[0].value) + (c[0].target ? " → " + c[0].target : ""), span(c[0].issues.join(", "), "warn")])) },
+  { title: "Left packed, nested too deep", query: "n(type='blob',$depth>=8,magic=['zip','tar','ar','cpio','eml','gzip','bzip2','xz','zstd','base64','7z','iso','mbr','ext','pdf'])",
+    note: "lg works out each blob's $depth from the $cost of the edges (one per layer of unpacking); the unpackers' flows take only $depth<8.",
+    render: (chains) => table(["blob", "magic", "depth"], chains.map((c) => [mono(short(c[0].value)), c[0].magic, c[0].$depth])) },
+  { title: "Flagged", query: "n(type='blob')->e(type='matches')->n(type='rule')",
+    note: "Rule matches, and blobs on the known-bad list (from the job config; the operator adds one after the run and re-runs the hash-set adapter).",
+    update: async (body, { job, stop }) => {
+      const rules = await query(job, "n(type='blob')->e(type='matches')->n(type='rule')", stop);
+      const bad = await query(job, "n(type='entry')->e(type='content')->n(type='blob',known='bad')", stop);
+      body.replaceChildren(table(["finding", "where"], [...rules.map((c) => [span("rule " + c[2].value, "warn"), mono(short(c[0].value))]),
+        ...bad.map((c) => [span("known bad", "warn"), where(c[0].value)])]));
+    } },
+  { title: "Submitted again", query: "n(type='entry',origin='input')",
+    note: "A collection submitted again: files no longer there are marked gone (nothing is removed), and a changed file is hashed again, keeping each version it was read in.",
+    update: async (body, { job, stop }) => {
+      const es = await query(job, "n(type='entry',origin='input')", stop);
+      const vs = await query(job, "n(type='entry',origin='input',kind='file')->e(type='content')->n(type='blob')", stop);
+      const per = group(vs, (c) => c[0].path, (c) => c);
+      body.replaceChildren(table(["file", "what happened"], [
+        ...es.filter((c) => c[0].gone).map((c) => [c[0].path, span("gone since " + c[0].gone.replace("T", " ").slice(0, 19), "warn")]),
+        ...Object.values(per).filter((g) => g.items.length > 1).map((g) => [g.first[0].path,
+          g.items.map((c) => short(c[2].value) + (c[1].mtime === c[0].mtime ? " (current)" : " (earlier)")).join(", ")])]));
+    } },
+  { title: "Settings changes", query: "GET /lg/manage/job/{job}/changes",
+    note: "Who changed the job's settings, when and why: submit stages the job and enables it once the tree is in, and records each later submission; the operator grows the known-bad list.",
+    update: async (body, { job }) => {
+      const rows = (await api(`/lg/manage/job/${job}/changes?limit=1000`)).slice(1);
+      body.replaceChildren(table(["txn", "actor", "reason", "changed"], rows.map((r) => [r.txn, r.actor || "", r.reason || "", Object.keys(r.changes).join(", ")])));
+    } },
+];
+
+startDemo({
+  title: "lg file triage demo",
+  jobLabel: "Collection",
+  panels: PANELS,
+  created: "the job, staged",
+  context: async () => { cfg = cfg || await api("/view/config"); return { expect: cfg.expect || {} }; },
+  tasksNote: "From the audit trail, up to the slider's position. The zip bomb and the truncated gzip end in error with the reason; a file changed while hashed would go back as retry; a large file's hash renews its lease (touch).",
+});
+</script>
+</body>
+</html>

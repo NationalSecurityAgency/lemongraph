@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>lg inspect</title>
+<link rel="icon" type="image/png" href="../favicon.ico">
+<link rel="stylesheet" href="../ui/style.css">
+<script src="../ui/theme-init.js"></script>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="../" title="lgd start page" draggable="false"><img src="../favicon.ico" alt="" width="24" height="24" draggable="false"><span>lg</span></a>
+  <div class="field">
+    <label for="job">Job</label>
+    <input id="job" list="jobs" placeholder="pick or paste a job id" autocomplete="off" spellcheck="false" size="38">
+    <datalist id="jobs"></datalist>
+    <button type="button" id="reload-jobs" title="Reload the job list">Refresh list</button>
+  </div>
+  <div class="field">
+    <label for="poll">Update</label>
+    <select id="poll">
+      <option value="live" selected>live</option>
+      <option value="0">manually</option>
+      <option value="2000">every 2 s</option>
+      <option value="5000">every 5 s</option>
+      <option value="10000">every 10 s</option>
+      <option value="30000">every 30 s</option>
+    </select>
+    <button type="button" id="refresh" title="Fetch changes now">Update now</button>
+  </div>
+  <span id="status" class="status" role="status" aria-live="polite"></span>
+  <a id="admin-link" class="navlink" href="../admin/" title="Instance activity, like top">Admin</a>
+  <button type="button" id="zone" class="theme" title="Show times in your local time zone or in UTC">Time: local</button>
+  <button type="button" id="theme" class="theme" title="Color scheme: follow system, light, dark">Theme: auto</button>
+  <details id="keys" class="keys">
+    <summary title="Keyboard shortcuts">Keys</summary>
+    <div class="keys-pop" role="group" aria-label="Keyboard shortcuts">
+      <label class="check"><input type="checkbox" id="history-keys" checked> <span>[ and ] step through the history from anywhere on the page</span></label>
+      <table class="keys-list"><thead><tr><th scope="col">Keys</th><th scope="col">Does</th><th scope="col">Where</th></tr></thead><tbody id="keys-list"></tbody></table>
+    </div>
+  </details>
+</header>
+<p id="announce" class="sr-only" role="status" aria-live="polite"></p>
+
+<div id="timebar" class="bar timebar" role="group" aria-label="Time: which transaction the views show" title="Scroll here to step through the job's transactions (Shift: ten at a time). The end of the slider is live." hidden>
+  <button type="button" id="at-first" title="The first transaction" aria-label="First transaction"><svg class="icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2 1h2v10H2zM10 1L4.5 6 10 11z"/></svg></button>
+  <button type="button" id="at-back" title="One transaction back" aria-label="One transaction back"><svg class="icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M9 1L3 6l6 5z"/></svg></button>
+  <input type="range" id="at-range" min="1" max="1" step="1" value="1" aria-label="Transaction">
+  <button type="button" id="at-fwd" title="One transaction forward" aria-label="One transaction forward"><svg class="icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M3 1l6 5-6 5z"/></svg></button>
+  <button type="button" id="at-last" title="The latest transaction: live" aria-label="Latest transaction"><svg class="icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M8 1h2v10H8zM2 1l5.5 5L2 11z"/></svg></button>
+  <label class="field">txn <input type="text" id="at-num" inputmode="numeric" size="7" autocomplete="off" spellcheck="false" aria-label="Transaction number"></label>
+  <span id="at-label" class="status" role="status" aria-live="off"></span>
+</div>
+
+<main id="dev" class="layout">
+  <aside class="panel left" aria-label="Filters and query">
+    <section>
+      <h2>Query</h2>
+      <p class="hint">An LGQL query; matching chains are highlighted and the rest dimmed.</p>
+      <textarea id="lgql" rows="3" spellcheck="false" aria-label="LGQL query"></textarea>
+      <div class="row">
+        <button type="button" id="lgql-run">Highlight</button>
+        <button type="button" id="lgql-clear">Clear</button>
+      </div>
+      <p id="lgql-msg" class="msg" role="status" aria-live="polite"></p>
+      <details id="lgql-matches" class="matches" hidden><summary></summary><ul class="links"></ul></details>
+      <details><summary>Examples</summary><ul id="lgql-examples" class="links"></ul></details>
+    </section>
+    <section>
+      <h2>Filter</h2>
+      <label class="stack">Text in any field
+        <input id="filter-text" type="search" autocomplete="off" spellcheck="false">
+      </label>
+      <details id="filter-matches" class="matches" hidden><summary></summary><ul class="links"></ul></details>
+      <label class="check"><input type="checkbox" id="filter-neighbors"> also show neighbors of matches</label>
+      <label class="stack">Draw at most
+        <select id="cap">
+          <option value="2000">2,000 nodes</option>
+          <option value="10000">10,000 nodes</option>
+          <option value="30000" selected>30,000 nodes</option>
+          <option value="100000">100,000 nodes</option>
+        </select>
+      </label>
+      <p id="cap-msg" class="msg"></p>
+    </section>
+    <section>
+      <h2>Display</h2>
+      <p class="hint">Which fields name and group things. Defaults to the job's key fields: color by the first, label with the last.</p>
+      <label class="stack">Label nodes with
+        <select id="f-node-label"></select>
+      </label>
+      <label class="stack">Color and group nodes by
+        <select id="f-node-group"></select>
+      </label>
+      <label class="stack">Label edges with
+        <select id="f-edge-label"></select>
+      </label>
+      <label class="stack">Color and group edges by
+        <select id="f-edge-group"></select>
+      </label>
+    </section>
+    <section>
+      <h2 id="node-types-h">Node types</h2>
+      <ul id="node-types" class="legend"></ul>
+      <h2 id="edge-types-h">Edge types</h2>
+      <ul id="edge-types" class="legend"></ul>
+    </section>
+  </aside>
+  <div class="gutter left">
+    <div class="splitter left" role="separator" aria-orientation="vertical" aria-label="Resize the left panel" tabindex="0" title="Drag, use the arrow keys, or click the arrows to resize; double-click resets"></div>
+    <div class="nudge" role="group" aria-label="Left panel width">
+      <button type="button" tabindex="-1" data-key="ArrowLeft" aria-label="Narrow the left panel" title="Narrow the left panel"><svg class="icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M9 1L3 6l6 5z"/></svg></button>
+      <button type="button" tabindex="-1" data-key="ArrowRight" aria-label="Widen the left panel" title="Widen the left panel"><svg class="icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M3 1l6 5-6 5z"/></svg></button>
+    </div>
+  </div>
+
+  <section class="stage" aria-label="Graph">
+    <canvas id="canvas" tabindex="0" aria-label="Graph. Arrow keys pan, plus and minus zoom, F turns on fitting the graph, Escape clears the selection. To select a node from the keyboard, filter by text or run a query: the nodes found are listed in the left panel."></canvas>
+    <div id="empty" class="empty"></div>
+    <div class="tools">
+      <div id="stage-view" class="seg" role="group" aria-label="What the stage shows" hidden>
+        <button type="button" data-view="graph" aria-pressed="true" title="The graph">Graph</button>
+        <button type="button" data-view="record" aria-pressed="false" title="The selected node or edge, value by value, with who wrote each">Record</button>
+        <button type="button" data-view="meta" aria-pressed="false" title="The job's meta, value by value, with who wrote each">Meta</button>
+      </div>
+      <span id="graph-tools" class="group">
+        <label class="check" title="Keep the whole graph in view as it settles and changes, until you pan or zoom (F)"><input type="checkbox" id="fit" checked> Fit</label>
+        <button type="button" id="zoom-in" title="Zoom in (+)" aria-label="Zoom in">+</button>
+        <button type="button" id="zoom-out" title="Zoom out (-)" aria-label="Zoom out">&minus;</button>
+        <button type="button" id="relayout" title="Shake the layout">Re-layout</button>
+      </span>
+    </div>
+    <div id="perf" class="perf" aria-hidden="true"></div>
+    <div id="record" class="record" role="region" aria-label="Record" hidden></div>
+  </section>
+
+  <div class="gutter right">
+    <div class="splitter right" role="separator" aria-orientation="vertical" aria-label="Resize the right panel" tabindex="0" title="Drag, use the arrow keys, or click the arrows to resize; double-click resets"></div>
+    <div class="nudge" role="group" aria-label="Right panel width">
+      <button type="button" tabindex="-1" data-key="ArrowLeft" aria-label="Widen the right panel" title="Widen the right panel"><svg class="icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M9 1L3 6l6 5z"/></svg></button>
+      <button type="button" tabindex="-1" data-key="ArrowRight" aria-label="Narrow the right panel" title="Narrow the right panel"><svg class="icon" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M3 1l6 5-6 5z"/></svg></button>
+    </div>
+  </div>
+  <aside class="panel right" aria-label="Details">
+    <section>
+      <h2>Selection</h2>
+      <div id="inspector"><p class="hint">Click a node or an edge.</p></div>
+    </section>
+    <section>
+      <h2>Job</h2>
+      <dl id="job-info" class="kv"></dl>
+      <div id="job-prov"></div>
+    </section>
+    <section>
+      <h2>Flows and tasks</h2>
+      <div id="tasks"><p class="hint">No job selected.</p></div>
+    </section>
+  </aside>
+</main>
+<noscript><p class="noscript">This page needs JavaScript.</p></noscript>
+<script type="module" src="../ui/inspect-app.js"></script>
+</body>
+</html>

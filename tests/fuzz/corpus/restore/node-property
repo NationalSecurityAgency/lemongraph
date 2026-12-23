@@ -1,0 +1,1 @@
+[{"format":"lg-dump","version":1,"job":"x","created":5,"modified":9,"flags":0,"keys":{},"nodes":1,"edges":0,"end":3,"boundary":0},["x",1700000000000000,[["n","t","a"],["p",1,"doc",{"k":[1,2],"o":{"x":true}}]]],["end",{"txns":1,"ops":2,"changes":0,"flows":0,"queued":0,"tasks":0,"reports":0,"claims":0}]]

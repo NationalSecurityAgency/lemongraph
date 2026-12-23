@@ -1,0 +1,11 @@
+# The Node.js the UI tests run on. `make browser-deps` fetches this version's official build for the platform
+# (tools/node.sh), checked against the SHA-256 below (copied from the release's SHASUMS256.txt); without one, a node on
+# PATH at `min` or newer is used. To bump: take the newest Active LTS from https://nodejs.org/dist/index.json, replace
+# `version` and the four sums, then run make browser-deps and make verify. Raise `min` when the oldest maintained LTS
+# moves on (playwright-core needs 20 or newer).
+min 22
+version v26.14.0
+206121672327663b8b41d73a3a72bd412f4e5d336aad55cbdb3abe4af06787c7  node-v26.14.0-linux-arm64.tar.gz
+a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c  node-v26.14.0-linux-x64.tar.gz
+1c65aaa7d4f1a86e3448f09c536ea45f6e23e2ef472390eee080e9a8deb9a1fe  node-v26.14.0-darwin-arm64.tar.gz
+beb83702da2b17cef03a9b714ece776ccdc4cc424c21d6403e4f5d12d9a74ce8  node-v26.14.0-darwin-x64.tar.gz

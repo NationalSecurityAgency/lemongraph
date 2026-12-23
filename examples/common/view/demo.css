@@ -1,0 +1,36 @@
+/* The demos' view pages, on top of lgd's ui/style.css (its palette, theme toggle, header bar and focus ring). Colors
+ * come only from that palette, so both themes keep the contrast it was computed for. */
+/* the page scrolls as a whole (style.css sizes the body to the window, for the inspector's canvas) */
+html, body { height: auto; min-height: 100%; }
+.bar h1 { font-size: 1.05rem; margin: 3px 12px 3px 0; }
+#d-status { color: var(--muted); }
+#d-status.err { color: var(--err); }
+#d-updated { color: var(--muted); }
+#d-panels { flex: 1 1 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr)); gap: 1rem; padding: 1rem 1.2rem; align-content: start; }
+/* panels never scroll on their own (a scrolling region must be focusable): long values wrap instead */
+.dpanel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: .7rem .9rem; min-width: 0; overflow-wrap: anywhere; }
+.dpanel.wide { grid-column: 1 / -1; }
+.dpanel h2 { font-size: .95rem; margin: 0 0 .2rem; }
+.dpanel p { margin: 0 0 .5rem; color: var(--muted); }
+code.q { display: block; font-size: 12px; color: var(--muted); margin-bottom: .5rem; white-space: pre-wrap; word-break: break-all; }
+.dpanel table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.dpanel th, .dpanel td { text-align: left; padding: .15rem .5rem .15rem 0; vertical-align: top; border-top: 1px solid var(--border); }
+.dpanel th { color: var(--muted); font-weight: 600; border-top: 0; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+.warn { color: var(--err); font-weight: 600; }
+.none { color: var(--muted); font-style: italic; }
+#d-timeline { flex: none; padding: .4rem 1.2rem .4rem; background: var(--panel); border-bottom: 1px solid var(--border); }
+#d-controls { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; }
+#d-controls button { min-height: 24px; }
+#d-controls button[aria-pressed="true"] { border-color: var(--fg); font-weight: 600; }
+#d-where { color: var(--muted); }
+#d-track { position: relative; height: 18px; margin: .5rem 8px 0; }
+#d-track .tick { position: absolute; top: 2px; width: 4px; height: 14px; margin-left: -2px; border-radius: 1px; cursor: pointer; }
+#d-track .tick.hollow { background: transparent !important; border: 1px solid; }
+#d-track .tick.off { opacity: .15; }
+#d-track .tick.at { top: 0; height: 18px; outline: 2px solid var(--fg); }
+#d-pos { width: 100%; margin: 0; padding: 0; }
+#d-legend { display: flex; flex-wrap: wrap; gap: .2rem .4rem; margin-top: .3rem; font-size: 12px; }
+#d-legend button { border: 0; background: none; padding: 0 .3rem; min-height: 24px; user-select: none; }
+#d-legend button[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
+#d-legend i { display: inline-block; width: .7em; height: .7em; border-radius: 2px; margin-right: .3em; vertical-align: baseline; }

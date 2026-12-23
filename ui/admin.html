@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>lg admin</title>
+<link rel="icon" type="image/png" href="../favicon.ico">
+<link rel="stylesheet" href="../ui/style.css">
+<script src="../ui/theme-init.js"></script>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="../" title="lgd start page" draggable="false"><img src="../favicon.ico" alt="" width="24" height="24" draggable="false"><span>lg</span></a>
+  <span class="page-title">Admin</span>
+  <a id="jobs-link" class="navlink" href="../inspect/" title="Inspect one job's graph">Inspect</a>
+  <button type="button" id="zone" class="theme" title="Show times in your local time zone or in UTC">Time: local</button>
+  <button type="button" id="theme" class="theme" title="Color scheme: follow system, light, dark">Theme: auto</button>
+</header>
+
+<main id="admin" class="admin" aria-label="Instance activity">
+<div id="overview">
+  <div class="admin-bar">
+    <div class="field">
+      <label for="a-poll">Update</label>
+      <select id="a-poll">
+        <option value="0">manually</option>
+        <option value="2000">every 2 s</option>
+        <option value="5000" selected>every 5 s</option>
+        <option value="10000">every 10 s</option>
+        <option value="30000">every 30 s</option>
+        <option value="60000">every 60 s</option>
+      </select>
+      <button type="button" id="a-pause" aria-pressed="false">Pause</button>
+      <button type="button" id="a-now">Update now</button>
+    </div>
+    <span id="a-status" class="status" role="status" aria-live="polite"></span>
+  </div>
+  <section aria-labelledby="h-inst">
+    <h2 id="h-inst">Instance</h2>
+    <div id="tiles" class="tiles"></div>
+    <p class="hint">Sparklines show the samples taken since this page was opened (at most 240).</p>
+  </section>
+  <section aria-labelledby="h-adapters">
+    <h2 id="h-adapters">Adapters</h2>
+    <div class="row">
+      <label class="inline" for="a-window">Buckets</label>
+      <select id="a-window"><option value="minute" selected>per minute, last hour</option><option value="hour">per hour, last 24 hours</option></select>
+      <span id="adapter-legend" class="legend-inline" hidden><span class="tip-sw s1"></span>claims <span class="tip-sw s2"></span>completions</span>
+    </div>
+    <p id="adapter-empty" class="hint">No adapter activity yet. Counters start when an adapter claims or completes a task.</p>
+    <div id="adapter-charts" class="cards"></div>
+    <p id="adapter-note" class="msg warn"></p>
+    <details><summary>Table view</summary><table id="adapter-table" class="data"></table></details>
+  </section>
+  <section aria-labelledby="h-jobs">
+    <h2 id="h-jobs">Jobs</h2>
+    <div class="row">
+      <input id="job-filter" type="search" placeholder="filter by id" aria-label="Filter jobs by id" autocomplete="off" spellcheck="false">
+      <span id="job-note" class="hint"></span>
+    </div>
+    <p id="job-empty" class="hint" hidden>No jobs to show.</p>
+    <div class="tablewrap"><table id="job-table" class="data jobs"></table></div>
+  </section>
+</div>
+<section id="watch" aria-labelledby="w-job" hidden>
+  <div class="admin-bar">
+    <a id="w-back" href="#" title="Back to the job list">&larr; All jobs</a>
+    <strong id="w-job" class="mono watch-id"></strong>
+    <a id="w-inspect" href="../inspect/" title="Inspect this job's graph">Inspect graph</a>
+  </div>
+  <div class="admin-bar">
+    <div class="field">
+      <label for="w-poll">Update</label>
+      <select id="w-poll">
+        <option value="0">manually</option>
+        <option value="2000">every 2 s</option>
+        <option value="5000" selected>every 5 s</option>
+        <option value="10000">every 10 s</option>
+        <option value="30000">every 30 s</option>
+        <option value="60000">every 60 s</option>
+      </select>
+      <button type="button" id="w-pause" aria-pressed="false">Pause updates</button>
+      <button type="button" id="w-now">Update now</button>
+    </div>
+    <span id="w-status" class="status" role="status" aria-live="polite"></span>
+  </div>
+  <div class="admin-bar actions">
+    <span id="w-state"></span>
+    <button type="button" id="w-toggle">Disable job</button>
+    <span class="field">
+      <label for="w-prio">Priority</label>
+      <input id="w-prio" type="number" min="0" max="255" step="1" class="narrow">
+      <button type="button" id="w-setprio">Set</button>
+    </span>
+    <button type="button" id="w-delete" class="danger">Delete job</button>
+  </div>
+  <section aria-labelledby="h-wtasks">
+    <h2 id="h-wtasks">Tasks</h2>
+    <div id="w-tiles" class="tiles"></div>
+    <p class="hint">Sparklines show the samples taken since this job was opened (at most 240).</p>
+  </section>
+  <section aria-labelledby="h-wadapters">
+    <h2 id="h-wadapters">Adapters</h2>
+    <p id="w-empty" class="hint" hidden>This job has no tasks.</p>
+    <div class="tablewrap"><table id="w-adapters" class="data"></table></div>
+    <p id="w-note" class="msg warn"></p>
+  </section>
+</section>
+</main>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<noscript><p class="noscript">This page needs JavaScript.</p></noscript>
+<script type="module" src="../ui/admin-app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+[{"format":"lg-export","version":1,"job":"x","keys":{},"nodes":2,"edges":1},{"t":"n","i":0,"key":{"type":"t","value":"a"},"props":{"tags":["a","b"],"doc":{"k":1}}},{"t":"n","i":1,"key":{"type":"t","value":"b"},"props":{"x":true}},{"t":"e","i":0,"src":0,"tgt":1,"key":{"type":"e","value":null},"props":{"w":3}},{"t":"end","nodes":2,"edges":1}]

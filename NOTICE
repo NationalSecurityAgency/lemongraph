@@ -1,0 +1,43 @@
+Provenance of code and data in this repository that does not originate here. Everything else is licensed under Apache 2.0 (LICENSE).
+Third-party code keeps its own notices; binary redistributions must carry the notices of whatever they link in.
+
+Derived from LemonGraph (lg-lite branch, lib/)
+  The graph store, the LMDB wrapper (core/db*.c) and the helpers core/uic.h and core/osal.h are reworked from LemonGraph's lib/. All are
+  original to the LemonGraph authors (no per-file copyright), Apache 2.0 under this repository's LICENSE.
+
+core/static_assert.h  THIRD PARTY, kept with credit (keeps us independent of a specific C standard; no _Static_assert). From
+                   http://www.pixelbeat.org/programming/gcc/static_assert.html (page dated 2008; file copy October 2017), code licensed under
+                   the GNU All-Permissive License. The page names no copyright holder, so none is claimed here. Keep the source-comment header
+                   in the file verbatim. License text: "Copying and distribution of this file, with or without modification, are permitted in
+                   any medium without royalty provided the copyright notice and this notice are preserved. This file is offered as-is,
+                   without any warranty."
+
+Vendored, unmodified, in third_party/ (our own source never goes there). Where each copy came from (upstream, commit or version, date)
+is recorded in third_party/README.md.
+
+  third_party/jsb/  jsb (https://github.com/nwpierce/jsb); all upstream files except .gitignore (a `check` binary appears here only after
+                   `make check-jsb`). No authorship is claimed for jsb. third_party/jsb/LICENSE (public domain dedication) applies to this
+                   directory.
+
+  third_party/lmdb/  LMDB (mdb.c, midl.c, midl.h, lmdb.h, LICENSE, COPYRIGHT). Copyright 2011-2021 Howard Chu, Symas Corp.; OpenLDAP
+                   Public License 2.8. Binary redistributions must carry its LICENSE and COPYRIGHT text.
+
+  third_party/miniz/  miniz (miniz.c and miniz.h, the amalgamated release, and LICENSE). Copyright 2013-2014 RAD Game Tools and Valve
+                   Software, Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC; MIT (third_party/miniz/LICENSE). Used only
+                   through core/zc.c, for HTTP compression and the core's compressed values; linked into lgd, so binary redistributions
+                   carry its LICENSE.
+
+  third_party/monocypher/  Monocypher (monocypher.c, monocypher.h, LICENCE.md). Copyright 2017-2023 Loup Vaillant, Michael Savage and
+                   Fabio Scotoni; 2-clause BSD or CC-0, at your choice. Used only through crypto/monocypher.c, the cipher linked into lgd
+                   by default (`make ENCRYPT=none` leaves it out; it also builds as a test plugin), so binary redistributions of lgd carry
+                   LICENCE.md.
+
+  third_party/swagger-ui/  Swagger UI (swagger-ui-dist): swagger-ui-bundle.js and swagger-ui.css, stored gzipped (gzip -9n of the
+                   unmodified files), plus the package's LICENSE, NOTICE and swagger-ui-bundle.js.LICENSE.txt (licenses of the code bundled
+                   inside). Copyright 2020-2021 SmartBear Software Inc., Apache-2.0. Compiled into lgd as the /docs/ interactive API page
+                   (`make DOCS=0` leaves it out), so binary redistributions carry these notices. The page itself (docs/ui/) is ours.
+
+  third_party/xxhash/  xxHash (xxhash.h, single-header amalgamation) and its LICENSE. Copyright (C) 2012-2023 Yann Collet, BSD 2-Clause
+                   (third_party/xxhash/LICENSE). Used only through core/hash.c (XXH3-64 with seed), for the string-intern index.
+                   tests/core/hash_vectors.h is copied from upstream's tests/sanity_test_vectors.h (XSUM_XXH3_testdata), same copyright
+                   and license.

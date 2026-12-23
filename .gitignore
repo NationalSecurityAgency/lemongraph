@@ -1,0 +1,13 @@
+build/
+build-lto/
+__pycache__/
+third_party/jsb/check
+third_party/jsb/jsb
+third_party/jsb/*.o
+third_party/jsb/*.so
+third_party/jsb/test.results
+*.dSYM/
+core.[0-9]*
+*.swp
+*~
+node_modules/
