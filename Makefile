@@ -47,6 +47,12 @@ ifeq ($(LTO),1)
   LTOFLAG = $(if $(findstring clang,$(shell $(CC) --version 2>/dev/null)),-flto,-flto=auto)
   override CFLAGS += $(LTOFLAG)
   B = $(LTO_DIR)
+  # LTO objects hold bytecode, not symbols; plain ar writes an archive with an empty index
+  # ("plugin needed to handle lto object") and every archive member fails to link. The compiler's
+  # wrapper loads the plugin. Zig's own `zig ar` (above) already copes; a caller's AR= still wins.
+  ifneq ($(notdir $(firstword $(CC))),zig)
+    AR = $(if $(findstring clang,$(shell $(CC) --version 2>/dev/null)),llvm-ar,gcc-ar)
+  endif
 else
   B = build
 endif
