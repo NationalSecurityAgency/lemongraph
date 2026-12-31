@@ -15,6 +15,10 @@
 /* gzip's fixed header: magic, CM deflate, no flags, no mtime, XFL 0, OS 255 (unknown) */
 static const unsigned char GZ_HEAD[10] = { 0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255 };
 
+/* A caller with nothing to feed may pass NULL, but pointer arithmetic on NULL is UB even when adding 0 (UBSan flags it),
+ * and miniz advances next_in unconditionally: aim it here instead. */
+static const unsigned char NOTHING[1];
+
 static void put_le32(unsigned char *p, uint32_t v){
 	for(int i = 0; i < 4; i++)
 		p[i] = (unsigned char)(v >> (8 * i));
@@ -64,7 +68,7 @@ int zc_def_run(zc_def_t *z, const void *in, size_t n, zc_flush_t flush, zc_sink_
 			return broke(z);
 	}
 	const int mode = flush == ZC_FINISH ? MZ_FINISH : flush == ZC_SYNC ? MZ_SYNC_FLUSH : MZ_NO_FLUSH;
-	const unsigned char *p = in;
+	const unsigned char *p = in ? in : NOTHING;
 	unsigned char out[8192];
 	do{
 		// miniz counts in unsigned int: feed at most 1 GiB a turn
@@ -216,7 +220,7 @@ static int gz_head(zc_inf_t *z, const unsigned char **in, size_t *inlen){
 }
 
 int zc_inf_run(zc_inf_t *z, const void **inp, size_t *inlen, void *out, size_t *outlen){
-	const unsigned char *in = *inp;
+	const unsigned char *in = *inp ? *inp : NOTHING;
 	const size_t room = *outlen;
 	int rc = ZC_OK;
 	*outlen = 0;
@@ -296,7 +300,8 @@ int zc_inf_run(zc_inf_t *z, const void **inp, size_t *inlen, void *out, size_t *
 			rc = z->state == IN_DONE ? ZC_END : ZC_ERR;
 		}
 	}
-	*inp = in;
+	if(*inp) // a NULL input (with no length) stays NULL rather than becoming NOTHING
+		*inp = in;
 	return rc;
 }
 
