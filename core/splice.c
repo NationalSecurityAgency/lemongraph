@@ -135,8 +135,8 @@ static int next_el(walk_t *w, lg_jw_t *j, const uint8_t **v, size_t *n){
 
 // two sorted sets, merged in step: what only a has is deleted, what only b has inserted
 static void diff_array(walk_t *w, lg_jw_t ja, lg_jw_t jb, unsigned depth){
-	const uint8_t *x, *y;
-	size_t xn, yn;
+	const uint8_t *x = NULL, *y = NULL;
+	size_t xn = 0, yn = 0;
 	int hx = next_el(w, &ja, &x, &xn), hy = next_el(w, &jb, &y, &yn);
 	while(hx && hy && !w->fail){
 		int c = xn == yn && !memcmp(x, y, xn) ? 0 : lg_value_cmp(x, xn + 1, y, yn + 1); // scalars: their terminators follow
