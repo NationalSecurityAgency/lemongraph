@@ -598,9 +598,11 @@ static lg_err_t prov_emit(void *ud, lg_txnid_t txn, size_t natoms, const lg_jbuf
 
 // the txn objects of one target: its contributing txns with their stamps, samples and the report that logged each
 static lg_err_t prov_txns(lg_graph_txn_t txn, prov_t *p){
+	if(!p->n)
+		return LG_OK;
 	lg_jbuf_t reports = { 0 };
-	lg_err_t r = LG_OK;
-	if(p->n && (r = lg_report_of_txns(txn, p->ids, p->n, &reports))){
+	lg_err_t r = lg_report_of_txns(txn, p->ids, p->n, &reports);
+	if(r){
 		free(reports.p);
 		return r;
 	}
@@ -708,10 +710,14 @@ static lg_err_t prov_created(lg_graph_txn_t txn, prov_req_t *q){
 		return lg_graph_txn_error(txn) ? lg_graph_txn_error(txn) : LG_E_CORRUPT;
 	lg_jbuf_t reports = { 0 };
 	lg_err_t r = lg_report_of_txns(txn, &t, 1, &reports);
+	if(r || !reports.n){
+		free(reports.p);
+		return r ? r : LG_E_CORRUPT;
+	}
 	const uint8_t *rep;
 	size_t rn;
 	lg_jw_t w = { reports.p, reports.p + reports.n, NULL };
-	if(!r && !lg_jw_value(&w, &rep, &rn))
+	if(!lg_jw_value(&w, &rep, &rn))
 		r = LG_E_CORRUPT;
 	if(!r){
 		lg_jbuf_t *b = &q->created;
@@ -746,11 +752,13 @@ static lg_err_t fetch_prov(lg_graph_txn_t txn, void *ud){
 		r = prov_created(txn, q);
 	for(size_t i = 0; !r && a->paths && a->paths[i]; i++)
 		r = prov_arg(txn, q, a->paths[i]);
-	lg_jw_t w = { names.p, names.p + names.n, NULL };
-	const uint8_t *e;
-	size_t en;
-	while(!r && lg_jw_value(&w, &e, &en))
-		r = prov_name(txn, q, (const char *)e + 1, en - 1);
+	if(names.n){
+		lg_jw_t w = { names.p, names.p + names.n, NULL };
+		const uint8_t *e;
+		size_t en;
+		while(!r && lg_jw_value(&w, &e, &en))
+			r = prov_name(txn, q, (const char *)e + 1, en - 1);
+	}
 	free(names.p);
 	return r;
 }
@@ -905,7 +913,7 @@ static lg_err_t fetch_content(lg_graph_txn_t txn, void *ud){
 		r = lg_delta(txn, 0, 0, (size_t)-1 >> 1, 0, &items, &next, &more);
 	if(!r)
 		r = lg_job_meta_view(txn, 0, &c->meta);
-	if(!r){
+	if(!r && items.n){
 		lg_jw_t w = { items.p, items.p + items.n, NULL };
 		const uint8_t *it;
 		size_t n;

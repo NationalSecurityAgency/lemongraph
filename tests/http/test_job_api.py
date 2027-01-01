@@ -105,6 +105,12 @@ class Test_JobLifecycle(ServerCase):
         code, _, _ = self.client.get('/lg/job/%s' % job)
         self.assertEqual(code, 200)
 
+    def test_empty_job_content(self):
+        job = self.make_job({})
+        code, _, body = self.client.get('/lg/job/%s' % job)
+        self.assertEqual(code, 200)
+        self.assertEqual((body['nodes'], body['edges']), ([], []))
+
     def test_put_rejects_non_uuid_id(self):
         code, _, _ = self.client.request('PUT', '/lg/manage/job/not-a-uuid', json_body={})
         self.assertEqual(code, 400)

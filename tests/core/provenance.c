@@ -147,11 +147,13 @@ static const char *props(lg_logid_t owner, lg_txnid_t asof, lg_err_t *rc){
 	*rc = lg_prov_props(rt, owner, asof, &names, &kind);
 	CHECK(*rc || kind == LG_GRAPH_NODE || kind == LG_GRAPH_EDGE || kind == LG_PROV_GRAPH);
 	out[0] = 0;
-	lg_jw_t w = { names.p, names.p + names.n, NULL };
-	const uint8_t *e;
-	size_t en;
-	while(lg_jw_value(&w, &e, &en))
-		snprintf(out + strlen(out), sizeof out - strlen(out), "%s%.*s", out[0] ? "," : "", (int)en - 1, (const char *)e + 1);
+	if(names.n){
+		lg_jw_t w = { names.p, names.p + names.n, NULL };
+		const uint8_t *e;
+		size_t en;
+		while(lg_jw_value(&w, &e, &en))
+			snprintf(out + strlen(out), sizeof out - strlen(out), "%s%.*s", out[0] ? "," : "", (int)en - 1, (const char *)e + 1);
+	}
 	lg_jbuf_free(&names);
 	lg_graph_txn_abort(rt);
 	lg_graph_close(rg);
