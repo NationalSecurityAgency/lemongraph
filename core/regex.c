@@ -600,9 +600,8 @@ static int in_set(const set_t *s, uint32_t pc){
 static int is_word_byte(int c){ return is_alnum(c) || c == '_'; }
 
 static int class_has(const lg_re_t *re, const class_t *k, uint32_t c){
-	const uint32_t *r = re->rng + k->start;
 	for(uint32_t i = 0; i < k->n; i++)
-		if(c >= r[2 * i] && c <= r[2 * i + 1])
+		if(c >= re->rng[k->start + 2 * i] && c <= re->rng[k->start + 2 * i + 1])
 			return 1;
 	if(c < 0x80){
 		int dig = c >= '0' && c <= '9', word = is_word_byte((int)c), sp = is_ws((int)c);
