@@ -332,18 +332,20 @@ static void diff_roundtrip(size_t n){
 		lg_jbuf_byte(&ja, JSB_DOC_END);
 		uint8_t *cur = ja.p, *out = NULL; /* ja's block, then lg_mem blocks */
 		size_t cn = ja.n, on = 0;
-		lg_jw_t w = { rm.p, rm.p + rm.n, NULL };
-		const uint8_t *path;
-		size_t pn;
-		while(w.p < w.end){
-			CHECK(lg_jw_value(&w, &path, &pn) && path[0] == JSB_ARR);
-			CHECK(0 == lg_value_remove(NULL, cur, cn, path + 1, pn - 2, &out, &on));
-			CHECK(out); /* every path names something */
-			if(cur != ja.p)
-				lg_mem_free(cur);
-			cur = out;
-			cn = on;
-			removed++;
+		if(rm.n){
+			lg_jw_t w = { rm.p, rm.p + rm.n, NULL };
+			const uint8_t *path;
+			size_t pn;
+			while(w.p < w.end){
+				CHECK(lg_jw_value(&w, &path, &pn) && path[0] == JSB_ARR);
+				CHECK(0 == lg_value_remove(NULL, cur, cn, path + 1, pn - 2, &out, &on));
+				CHECK(out); /* every path names something */
+				if(cur != ja.p)
+					lg_mem_free(cur);
+				cur = out;
+				cn = on;
+				removed++;
+			}
 		}
 		CHECK(0 == lg_value_merge(NULL, cur, cn, set.p, set.n, &out, &on));
 		if(!veq(out, on - 1, jb.p, jb.n)){
